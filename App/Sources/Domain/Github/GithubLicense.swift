@@ -13,4 +13,6 @@ struct GithubLicense {
     var decodedContent: String?
     var links: Links?
     var license: License?
+    /// Whether the license is not the one of the resolved version, but of the current default branch.
+    var isFromDefaultBranch: Bool = false
 }

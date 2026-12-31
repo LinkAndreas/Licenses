@@ -43,6 +43,14 @@ extension DetailListViewStateMapper {
                     content: url.absoluteString
                 )
             },
+            repository.license.flatMap { license in
+                guard license.isFromDefaultBranch else { return nil }
+
+                return .init(
+                    title: L10n.Detail.ListEntry.LicenseNote.title,
+                    content: L10n.Detail.ListEntry.LicenseNote.defaultBranch
+                )
+            },
             repository.license?.decodedContent.map { content in
                 .init(
                     title: L10n.Detail.ListEntry.LicenseContent.title,

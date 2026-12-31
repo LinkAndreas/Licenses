@@ -27,6 +27,10 @@ internal enum L10n {
         /// License Name
         internal static let title = L10n.tr("Localizable", "csv.header.license_name.title")
       }
+      internal enum LicenseSource {
+        /// License Source
+        internal static let title = L10n.tr("Localizable", "csv.header.license_source.title")
+      }
       internal enum LicenseUrl {
         /// License URL
         internal static let title = L10n.tr("Localizable", "csv.header.license_url.title")
@@ -44,6 +48,12 @@ internal enum L10n {
         internal static let title = L10n.tr("Localizable", "csv.header.version.title")
       }
     }
+    internal enum LicenseSource {
+      /// Default branch
+      internal static let defaultBranch = L10n.tr("Localizable", "csv.license_source.default_branch")
+      /// Used version
+      internal static let resolvedVersion = L10n.tr("Localizable", "csv.license_source.resolved_version")
+    }
   }
 
   internal enum Detail {
@@ -59,6 +69,12 @@ internal enum L10n {
       internal enum LicenseName {
         /// License Name:
         internal static let title = L10n.tr("Localizable", "detail.list_entry.license_name.title")
+      }
+      internal enum LicenseNote {
+        /// No license was found for the version you use. This is the current one, which may differ.
+        internal static let defaultBranch = L10n.tr("Localizable", "detail.list_entry.license_note.default_branch")
+        /// Note:
+        internal static let title = L10n.tr("Localizable", "detail.list_entry.license_note.title")
       }
       internal enum LicenseUrl {
         /// License URL:

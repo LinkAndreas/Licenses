@@ -28,6 +28,8 @@
 "detail.list_entry.package_manager.title" = "Package Manager:";
 "detail.list_entry.author.title" = "Author:";
 "detail.list_entry.license_url.title" = "License URL:";
+"detail.list_entry.license_note.title" = "Note:";
+"detail.list_entry.license_note.default_branch" = "No license was found for the version you use. This is the current one, which may differ.";
 "detail.list_entry.license_name.title" = "License Name:";
 "detail.list_entry.license_content.title" = "License Content:";
 "detail.placeholder.button.choose_manifests.title" = "Choose Manifests";
@@ -39,6 +41,9 @@
 "csv.header.license_url.title" = "License URL";
 "csv.header.license_name.title" = "License Name";
 "csv.header.license_content.title" = "License Content";
+"csv.header.license_source.title" = "License Source";
+"csv.license_source.default_branch" = "Default branch";
+"csv.license_source.resolved_version" = "Used version";
 "onboarding.title" = "Welcome to Licenses";
 "onboarding.subtitle" = "Search and collect licenses of your libraries and export them into a single spreadsheet file (CSV).";
 "onboarding.supported_manifests.description" = "The following package managers are supported:";

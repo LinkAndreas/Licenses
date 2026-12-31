@@ -143,6 +143,29 @@ final class AppFlowTests: LicensesTestCase {
         }
     }
 
+    func testMarksLicensesOfDefaultBranch() throws {
+        NetworkStub.start { url in
+            url.path.contains("/old/") && url.query != nil ? .init(status: 404) : .license("MIT License")
+        }
+        try write(pins(["https://github.com/a/new", "https://github.com/a/old", "https://gitlab.com/a/other"]), to: "Package.resolved")
+        search([folder])
+
+        let file = folder.appendingPathComponent("licenses.csv")
+        bloc.send(.exportLicenses(destination: file))
+        let rows = parseCSV(try String(contentsOf: file, encoding: .utf8))
+        XCTAssertEqual(rows.map { $0[7] }, [
+            L10n.Csv.Header.LicenseSource.title, L10n.Csv.LicenseSource.resolvedVersion,
+            L10n.Csv.LicenseSource.defaultBranch, ""
+        ])
+
+        for repository in bloc.state.repositories {
+            bloc.send(.selectedRepository(id: repository.id))
+            let items = try XCTUnwrap(DetailListViewStateMapper.map(state: bloc.state)).items
+            let notes = items.filter { $0.title == L10n.Detail.ListEntry.LicenseNote.title }
+            XCTAssertEqual(notes.count, repository.name == "old" ? 1 : 0, repository.name)
+        }
+    }
+
     func testExampleManifests() {
         bloc.send(.useExampleManifests)
         waitUntil("examples load") { isIdle }
@@ -321,8 +344,8 @@ final class AppFlowTests: LicensesTestCase {
         let rows = parseCSV(try String(contentsOf: file, encoding: .utf8))
 
         XCTAssertEqual(rows.count, 3)
-        XCTAssertEqual(rows[1], ["b", "1.0.0", "swiftPm", "a", "https://example.com/LICENSE", "The \"X\", License", text])
-        XCTAssertEqual(rows[2], ["c", "1.0.1", "swiftPm", "a", "", "", ""])
+        XCTAssertEqual(rows[1], ["b", "1.0.0", "swiftPm", "a", "https://example.com/LICENSE", "The \"X\", License", text, L10n.Csv.LicenseSource.resolvedVersion])
+        XCTAssertEqual(rows[2], ["c", "1.0.1", "swiftPm", "a", "", "", "", ""])
         XCTAssertNil(bloc.state.errorMessage)
     }
 
