@@ -13,24 +13,27 @@ struct SwiftPmManifestDecodingStrategy: ManifestDecodingStrategy {
         }
 
         return resolvedPackages
-            .object
             .pins
+            .map(makeRepository(from:))
             .publisher
-            .compactMap { (package: PinEntity) -> GithubRepository? in
-                guard
-                    let (name, author) = GithubRepositoryUrlDecoder.decode(repositoryUrlString: package.repositoryUrl)
-                else { return nil }
-
-                let url: URL = GithubRepositoryUrlEncoder.encode(name: name, author: author)
-
-                return .init(
-                    packageManager: .swiftPm,
-                    name: name,
-                    version: package.state.version,
-                    author: author,
-                    url: url
-                )
-            }
             .eraseToAnyPublisher()
+    }
+}
+
+extension SwiftPmManifestDecodingStrategy {
+    private func makeRepository(from package: PinEntity) -> GithubRepository {
+        guard let components = GithubRepositoryUrlDecoder.components(from: package.location) else {
+            // Packages from a registry or a local folder have no repository to look up, but still belong in the list.
+            return .init(packageManager: .swiftPm, name: package.name, version: package.state.displayVersion)
+        }
+
+        return .init(
+            packageManager: .swiftPm,
+            name: components.name,
+            version: package.state.displayVersion,
+            author: components.author,
+            url: components.url,
+            reference: package.state.reference
+        )
     }
 }

@@ -4,7 +4,7 @@ import Aphrodite
 import Foundation
 
 enum Github: NetworkTarget {
-    case license(name: String, author: String)
+    case license(name: String, author: String, reference: String?)
 }
 
 extension Github {
@@ -16,7 +16,7 @@ extension Github {
 
     var path: String {
         switch self {
-        case let .license(name, author):
+        case let .license(name, author, _):
             return "/repos/\(author)/\(name)/license"
         }
     }
@@ -30,8 +30,14 @@ extension Github {
 
     var requestType: HttpRequestType {
         switch self {
-        case .license:
+        case .license(_, _, nil):
             return .plainRequest
+
+        case let .license(_, _, reference?):
+            return .requestWithParameters(
+                parameters: ["ref": reference],
+                encoding: URLParameterEncoding(destination: .queryString)
+            )
         }
     }
 }

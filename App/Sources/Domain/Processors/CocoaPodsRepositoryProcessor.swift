@@ -13,25 +13,28 @@ struct CocoaPodsRepositoryProcessor: RepositoryProcessor {
             CocoaPodsTrunk.pod(name: repository.name, version: repository.version),
             mapper: TrunkResponseModelMapper.map
         )
-        .compactMap { $0?.dataURL }
-        .flatMap(maxPublishers: .max(1)) {
-            API.requestMappedModel(
-                Generic.data(url: $0),
+        .flatMap(maxPublishers: .max(1)) { response -> AnyPublisher<PodSpecEntity?, DomainError> in
+            guard let url = response?.dataURL else {
+                return Just(nil).setFailureType(to: DomainError.self).eraseToAnyPublisher()
+            }
+
+            return API.requestMappedModel(
+                Generic.data(url: url),
                 mapper: { (entity: PodSpecEntity) in entity }
             )
         }
-        .map(\.source.git)
-        .map { repositoryUrl in
-            guard let url = URL(string: repositoryUrl) else { return repository }
+        .map { podSpec in
+            guard
+                let source = podSpec?.source,
+                let repositoryUrl = source.git,
+                let components = GithubRepositoryUrlDecoder.components(from: repositoryUrl)
+            else { return repository }
 
+            // Keep the name of the pod, since several pods may share a repository (e.g., firebase-ios-sdk).
             let modifiedRepository: GithubRepository = repository
-            modifiedRepository.url = url
-
-            if let (name, author) = GithubRepositoryUrlDecoder.decode(repositoryURL: url) {
-                modifiedRepository.name = name
-                modifiedRepository.author = author
-            }
-
+            modifiedRepository.url = components.url
+            modifiedRepository.author = components.author
+            modifiedRepository.reference = source.reference
             return modifiedRepository
         }
         .catch { _ in Just<GithubRepository>(repository) }

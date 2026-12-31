@@ -1,33 +1,27 @@
 //  Copyright © 2021 Andreas Link. All rights reserved.
 
-import Foundation
-
-struct PodSpecEntity: Codable {
-    let name: String
-    let version: String
-    let summary: String
-    let homepage: String
+struct PodSpecEntity: Decodable {
     let source: SourceEntity
 }
 
-extension PodSpecEntity {
-    enum CodingKeys: String, CodingKey {
-        case name
-        case version
-        case summary
-        case homepage
-        case source
-    }
-}
+/// The source of a pod. Only pods that are distributed as a repository have a `git` address.
+struct SourceEntity: Decodable {
+    let git: String?
+    /// The commit, tag or branch of the released version.
+    let reference: String?
 
-struct SourceEntity: Codable {
-    let git: String
-    let tag: String
-}
-
-extension SourceEntity {
     enum CodingKeys: String, CodingKey {
         case git
+        case commit
         case tag
+        case branch
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        git = try container.decodeIfPresent(String.self, forKey: .git)
+        reference = [.commit, .tag, .branch].lazy
+            .compactMap { try? container.decode(String.self, forKey: $0) }
+            .first { !$0.isEmpty }
     }
 }

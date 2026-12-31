@@ -1,5 +1,7 @@
 //  Copyright © 2021 Andreas Link. All rights reserved.
 
+import Foundation
+
 struct CSVRowFactory {
     func makeRows(from repositories: [GithubRepository]) -> [[String]] {
         [makeHeaderRow()] + repositories.map(makeRow(from:))
@@ -15,7 +17,8 @@ extension CSVRowFactory {
             L10n.Csv.Header.Author.title,
             L10n.Csv.Header.LicenseUrl.title,
             L10n.Csv.Header.LicenseName.title,
-            L10n.Csv.Header.LicenseContent.title
+            L10n.Csv.Header.LicenseContent.title,
+            L10n.Csv.Header.LicenseSource.title
         ]
     }
 
@@ -28,14 +31,22 @@ extension CSVRowFactory {
                 repository.author ?? "",
                 repository.license?.downloadURL ?? "",
                 repository.license?.license?.name ?? "",
-                repository.license?.decodedContent ?? ""
+                repository.license?.decodedContent ?? "",
+                repository.license.map(makeSource(of:)) ?? ""
             ]
         )
     }
 
+    private func makeSource(of license: GithubLicense) -> String {
+        license.isFromDefaultBranch
+            ? L10n.Csv.LicenseSource.defaultBranch
+            : L10n.Csv.LicenseSource.resolvedVersion
+    }
+
     private func normalize(row: [String]) -> [String] {
         row.map { string in
-            guard string.contains("\"") || string.contains(",") else { return string }
+            let specialCharacters: CharacterSet = .init(charactersIn: "\",\r\n")
+            guard string.rangeOfCharacter(from: specialCharacters) != nil else { return string }
 
             let doubleQuotesEscapedString: String = string.replacingOccurrences(of: "\"", with: "\"\"")
             return "\("\"")\(doubleQuotesEscapedString)\("\"")"

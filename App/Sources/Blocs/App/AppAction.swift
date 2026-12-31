@@ -10,7 +10,6 @@ enum AppAction: Equatable {
     case didStopFetchingLicenses
     case didProcess(repository: GithubRepository)
     case selectedRepository(id: UUID?)
-    case startSearchingManifests
     case stopSearchingManifests
     case useExampleManifests
     case searchManifests(filePaths: [URL])

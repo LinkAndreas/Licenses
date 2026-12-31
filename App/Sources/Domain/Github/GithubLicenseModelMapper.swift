@@ -30,6 +30,6 @@ extension GithubLicenseModelMapper {
             return nil
         }
 
-        return String(data: data, encoding: .utf8)
+        return String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1)
     }
 }

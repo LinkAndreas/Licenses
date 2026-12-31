@@ -11,16 +11,14 @@ struct DetailListViewState: Equatable {
 }
 
 struct DetailItem: Equatable, Identifiable {
-    let id: UUID
+    var id: String { title }
     let title: String
     let content: String
 
     init(
-        id: UUID = .init(),
         title: String = "",
         content: String = ""
     ) {
-        self.id = id
         self.title = title
         self.content = content
     }

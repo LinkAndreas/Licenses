@@ -27,6 +27,10 @@ internal enum L10n {
         /// License Name
         internal static let title = L10n.tr("Localizable", "csv.header.license_name.title")
       }
+      internal enum LicenseSource {
+        /// License Source
+        internal static let title = L10n.tr("Localizable", "csv.header.license_source.title")
+      }
       internal enum LicenseUrl {
         /// License URL
         internal static let title = L10n.tr("Localizable", "csv.header.license_url.title")
@@ -44,6 +48,12 @@ internal enum L10n {
         internal static let title = L10n.tr("Localizable", "csv.header.version.title")
       }
     }
+    internal enum LicenseSource {
+      /// Default branch
+      internal static let defaultBranch = L10n.tr("Localizable", "csv.license_source.default_branch")
+      /// Used version
+      internal static let resolvedVersion = L10n.tr("Localizable", "csv.license_source.resolved_version")
+    }
   }
 
   internal enum Detail {
@@ -59,6 +69,12 @@ internal enum L10n {
       internal enum LicenseName {
         /// License Name:
         internal static let title = L10n.tr("Localizable", "detail.list_entry.license_name.title")
+      }
+      internal enum LicenseNote {
+        /// No license was found for the version you use. This is the current one, which may differ.
+        internal static let defaultBranch = L10n.tr("Localizable", "detail.list_entry.license_note.default_branch")
+        /// Note:
+        internal static let title = L10n.tr("Localizable", "detail.list_entry.license_note.title")
       }
       internal enum LicenseUrl {
         /// License URL:
@@ -98,8 +114,17 @@ internal enum L10n {
   internal enum Error {
     /// GitHub Request limit exceeded. Please try again later or add a personal access token in preferences to increase your rate limit.
     internal static let githubRateLimitExceeded = L10n.tr("Localizable", "error.github_rate_limit_exceeded")
+    /// No internet connection. Please check your connection and try again.
+    internal static let notConnectedToInternet = L10n.tr("Localizable", "error.not_connected_to_internet")
     /// Unauthorized, please verify your personal access token in preferences.
     internal static let unauthorized = L10n.tr("Localizable", "error.unauthorized")
+  }
+
+  internal enum LegalNotice {
+    /// Legal Notice
+    internal static let title = L10n.tr("Localizable", "legal_notice.title")
+    /// https://licenses.linkandreas.de/imprint/en/
+    internal static let url = L10n.tr("Localizable", "legal_notice.url")
   }
 
   internal enum Onboarding {
@@ -145,7 +170,7 @@ internal enum L10n {
   internal enum PrivacyPolicy {
     /// Privacy Policy
     internal static let title = L10n.tr("Localizable", "privacy_policy.title")
-    /// https://www.iubenda.com/privacy-policy/89287502
+    /// https://licenses.linkandreas.de/privacy/en/
     internal static let url = L10n.tr("Localizable", "privacy_policy.url")
   }
 
@@ -189,6 +214,13 @@ internal enum L10n {
       /// Toggle Menu
       internal static let tooltip = L10n.tr("Localizable", "toolbar.toggle_menu.tooltip")
     }
+  }
+
+  internal enum Website {
+    /// Licenses Website
+    internal static let title = L10n.tr("Localizable", "website.title")
+    /// https://licenses.linkandreas.de/
+    internal static let url = L10n.tr("Localizable", "website.url")
   }
 }
 // swiftlint:enable explicit_type_interface function_parameter_count identifier_name line_length

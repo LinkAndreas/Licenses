@@ -1,0 +1,230 @@
+name: Release direct download
+
+on:
+  # Runs next to the App Store deploy on every merge into main; manual runs stay possible.
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  # Attaching the DMG to the GitHub release needs write access to releases.
+  contents: write
+
+concurrency:
+  group: release-direct-download
+  cancel-in-progress: false
+
+jobs:
+  notarize-and-release:
+    name: Sign, notarize and attach DMG (macOS)
+    runs-on: [self-hosted, macOS]
+
+    steps:
+      - name: Select the newest Xcode
+        run: |
+          # The newest released Xcode on the runner, so a new Xcode needs no change here. Betas are
+          # skipped (their build number ends in a letter): App Store Connect refuses builds from them.
+          DEVELOPER_DIR=$(python3 -c '
+          import glob, plistlib, re
+          xcodes = []
+          for app in glob.glob("/Applications/Xcode*.app"):
+              try:
+                  with open(app + "/Contents/version.plist", "rb") as f:
+                      info = plistlib.load(f)
+              except OSError:
+                  continue
+              if re.search("[a-z]$", info.get("ProductBuildVersion", "")):
+                  continue
+              xcodes.append(([int(p) for p in info["CFBundleShortVersionString"].split(".")], app))
+          print(max(xcodes)[1] + "/Contents/Developer")')
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$DEVELOPER_DIR" xcodebuild -version
+
+      # Until the Developer ID certificate is stored, the workflow skips instead of failing.
+      - name: Check for Developer ID certificate
+        id: check
+        env:
+          DEVELOPER_ID_CERTIFICATE_BASE64: ${{ secrets.DEVELOPER_ID_CERTIFICATE_BASE64 }}
+        run: |
+          if [ -z "$DEVELOPER_ID_CERTIFICATE_BASE64" ]; then
+            echo "::notice::DEVELOPER_ID_CERTIFICATE_BASE64 is not set; skipping the direct download."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.check.outputs.ready == 'true'
+        uses: actions/checkout@v7
+
+      # Xcode refuses to load Aphrodite without Git LFS, because its default branch keeps pictures in
+      # LFS. The released version has none, so Xcode gets it from a local copy of that version.
+      - name: Fetch Aphrodite
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          VERSION=$(python3 -c '
+          import json
+          with open("Licenses.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved") as f:
+              resolved = json.load(f)
+          pins = resolved.get("object", resolved)["pins"]
+          print(next(p["state"]["version"] for p in pins if p.get("package", p.get("identity")).lower() == "aphrodite"))')
+          rm -rf "$RUNNER_TEMP/Aphrodite"
+          git clone --quiet https://github.com/LinkAndreas/Aphrodite.git "$RUNNER_TEMP/Aphrodite"
+          git -C "$RUNNER_TEMP/Aphrodite" checkout --quiet "$VERSION"
+          {
+            echo "GIT_CONFIG_COUNT=2"
+            echo "GIT_CONFIG_KEY_0=url.file://$RUNNER_TEMP/Aphrodite.insteadOf"
+            echo "GIT_CONFIG_VALUE_0=https://github.com/LinkAndreas/Aphrodite.git"
+            echo "GIT_CONFIG_KEY_1=protocol.file.allow"
+            echo "GIT_CONFIG_VALUE_1=always"
+          } >> "$GITHUB_ENV"
+
+      # App Store Connect already has builds up to 8, and a Mac app's build number must always rise.
+      - name: Set build number
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          BUILD_NUMBER=$((100 + GITHUB_RUN_NUMBER))
+          echo "Build number: $BUILD_NUMBER"
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+
+      - name: Install App Store Connect API Key
+        if: steps.check.outputs.ready == 'true'
+        env:
+          API_KEY_BASE64: ${{ secrets.API_KEY_BASE64 }}
+          API_KEY_ID: ${{ secrets.API_KEY_ID }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/private_keys"
+          echo -n "$API_KEY_BASE64" | base64 --decode -o "$RUNNER_TEMP/private_keys/AuthKey_$API_KEY_ID.p8"
+          echo "API_KEY_PATH=$RUNNER_TEMP/private_keys/AuthKey_$API_KEY_ID.p8" >> "$GITHUB_ENV"
+
+      - name: Install Developer ID certificate
+        if: steps.check.outputs.ready == 'true'
+        env:
+          DEVELOPER_ID_CERTIFICATE_BASE64: ${{ secrets.DEVELOPER_ID_CERTIFICATE_BASE64 }}
+          DEVELOPER_ID_CERTIFICATE_PASSWORD: ${{ secrets.DEVELOPER_ID_CERTIFICATE_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          # Its own keychain name, so it never collides with the App Store deploy's keychain.
+          KEYCHAIN_PATH=$RUNNER_TEMP/developer-id.keychain-db
+          CERTIFICATE_PATH=$RUNNER_TEMP/developer_id.p12
+
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+
+          echo -n "$DEVELOPER_ID_CERTIFICATE_BASE64" | base64 --decode -o "$CERTIFICATE_PATH"
+          security import "$CERTIFICATE_PATH" -P "$DEVELOPER_ID_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          rm -f "$CERTIFICATE_PATH"
+
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN_PATH" $(security list-keychains -d user | tr -d '"')
+
+          SIGNING_IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | grep -o "\"Developer ID Application: [^\"]*\"" | head -n 1 | tr -d '"')
+          if [ -z "$SIGNING_IDENTITY" ]; then
+            echo "No \"Developer ID Application\" certificate found in the imported certificate."
+            exit 1
+          fi
+          echo "Signing identity: $SIGNING_IDENTITY"
+          echo "SIGNING_IDENTITY=$SIGNING_IDENTITY" >> "$GITHUB_ENV"
+
+      - name: Configure export options
+        if: steps.check.outputs.ready == 'true'
+        env:
+          TEAM_ID: ${{ vars.TEAM_ID }}
+        run: |
+          sed -i '' "s|{{TEAM_ID}}|$TEAM_ID|g" Config/ExportOptions-DeveloperID.plist
+          sed -i '' "s|{{SIGNING_IDENTITY}}|$SIGNING_IDENTITY|g" Config/ExportOptions-DeveloperID.plist
+
+      # The app's entitlements need no provisioning profile outside the Mac App Store, so the
+      # archive is signed with the Developer ID certificate alone. The hardened runtime, which
+      # notarization requires, is already on in the project.
+      - name: Build, Sign and Archive
+        if: steps.check.outputs.ready == 'true'
+        env:
+          TEAM_ID: ${{ vars.TEAM_ID }}
+        run: |
+          set -o pipefail && xcodebuild clean archive \
+            -project Licenses.xcodeproj \
+            -scheme Licenses \
+            -archivePath $RUNNER_TEMP/Licenses-DeveloperID.xcarchive \
+            -configuration Release \
+            -destination 'generic/platform=macOS' \
+            -derivedDataPath "$RUNNER_TEMP/ArchiveDerivedData" \
+            -scmProvider system \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
+            -packageCachePath "$RUNNER_TEMP/PackageCache" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="$SIGNING_IDENTITY" \
+            PROVISIONING_PROFILE_SPECIFIER= \
+            OTHER_CODE_SIGN_FLAGS=--timestamp | xcbeautify
+
+      - name: Export archive
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          set -o pipefail && xcodebuild -exportArchive \
+            -archivePath $RUNNER_TEMP/Licenses-DeveloperID.xcarchive \
+            -exportOptionsPlist Config/ExportOptions-DeveloperID.plist \
+            -exportPath $RUNNER_TEMP/developer-id | xcbeautify
+
+          APP_PATH=$RUNNER_TEMP/developer-id/Licenses.app
+          VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_PATH/Contents/Info.plist")
+          echo "Version: $VERSION"
+          echo "APP_PATH=$APP_PATH" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      # Notarize and staple the app first, so it opens without a network check once copied out
+      # of the disk image; then the disk image itself.
+      - name: Notarize app
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          ditto -c -k --keepParent "$APP_PATH" "$RUNNER_TEMP/Licenses.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/Licenses.zip" \
+            --key "$API_KEY_PATH" \
+            --key-id ${{ secrets.API_KEY_ID }} \
+            --issuer ${{ secrets.API_KEY_ISSUER_ID }} \
+            --wait
+          xcrun stapler staple "$APP_PATH"
+
+      - name: Create, notarize and staple DMG
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          STAGING=$RUNNER_TEMP/dmg
+          DMG_PATH=$RUNNER_TEMP/Licenses.dmg
+          rm -rf "$STAGING" "$DMG_PATH"
+          mkdir -p "$STAGING"
+          ditto "$APP_PATH" "$STAGING/Licenses.app"
+          ln -s /Applications "$STAGING/Applications"
+
+          hdiutil create -volname Licenses -srcfolder "$STAGING" -fs APFS -format UDZO -ov "$DMG_PATH"
+          codesign --sign "$SIGNING_IDENTITY" --timestamp "$DMG_PATH"
+
+          xcrun notarytool submit "$DMG_PATH" \
+            --key "$API_KEY_PATH" \
+            --key-id ${{ secrets.API_KEY_ID }} \
+            --issuer ${{ secrets.API_KEY_ISSUER_ID }} \
+            --wait
+          xcrun stapler staple "$DMG_PATH"
+          spctl --assess --type open --context context:primary-signature --verbose "$DMG_PATH"
+          echo "DMG_PATH=$DMG_PATH" >> "$GITHUB_ENV"
+
+      # The file keeps one name, so releases/latest/download/Licenses.dmg is always the newest one.
+      # The version's tag (e.g. 1.2.0) must exist on GitHub; push it together with the merge.
+      - name: Attach DMG to the GitHub release
+        if: steps.check.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$VERSION" > /dev/null 2>&1; then
+            gh release create "$VERSION" --verify-tag --title "Licenses $VERSION" --generate-notes
+          fi
+          gh release upload "$VERSION" "$DMG_PATH" --clobber
+
+      - name: Clean up keychain and API key
+        if: ${{ always() }}
+        run: |
+          security delete-keychain $RUNNER_TEMP/developer-id.keychain-db 2>/dev/null || true
+          rm -rf "$RUNNER_TEMP/private_keys" "$RUNNER_TEMP/developer-id" "$RUNNER_TEMP/dmg" \
+            "$RUNNER_TEMP/Licenses-DeveloperID.xcarchive" "$RUNNER_TEMP/Licenses.zip" "$RUNNER_TEMP/Licenses.dmg"

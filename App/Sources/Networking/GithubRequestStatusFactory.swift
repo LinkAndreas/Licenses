@@ -3,11 +3,11 @@
 import Foundation
 
 enum GithubRequestStatusFactory {
-    static func make(from headerFields: [AnyHashable: Any]) -> GithubRequestStatus? {
+    static func make(from response: HTTPURLResponse) -> GithubRequestStatus? {
         guard
-            let limitString: String = headerFields["X-RateLimit-Limit"] as? String,
-            let remainingString: String = headerFields["X-RateLimit-Remaining"] as? String,
-            let resetIntervalString: String = headerFields["X-RateLimit-Reset"] as? String,
+            let limitString: String = response.value(forHTTPHeaderField: "X-RateLimit-Limit"),
+            let remainingString: String = response.value(forHTTPHeaderField: "X-RateLimit-Remaining"),
+            let resetIntervalString: String = response.value(forHTTPHeaderField: "X-RateLimit-Reset"),
             let limit: Int = Int(limitString),
             let remaining: Int = Int(remainingString),
             let resetInterval: TimeInterval = TimeInterval(resetIntervalString)

@@ -6,40 +6,55 @@ import Foundation
 struct CarthageManifestDecodingStrategy: ManifestDecodingStrategy {
     func decode(content: String) -> AnyPublisher<GithubRepository, Never> {
         let regex: NSRegularExpression = NSRegularExpression(RegexPatterns.carthage)
-        let nsRange: NSRange = .init(location: 0, length: content.count)
-        let matches: [NSTextCheckingResult] = regex.matches(in: content, options: [], range: nsRange)
+        let manifest: NSString = content as NSString
+        let range: NSRange = .init(location: 0, length: manifest.length)
 
-        return matches.publisher.compactMap { (match: NSTextCheckingResult) -> GithubRepository? in
-            guard match.numberOfRanges == 4 else { return nil }
-
-            let name: String = (content as NSString).substring(with: match.range(at: 2))
-            let author: String = (content as NSString).substring(with: match.range(at: 1))
-            let version: String = makeVersion(from: content, and: match)
-            let url: URL = GithubRepositoryUrlEncoder.encode(name: name, author: author)
-
-            return .init(
-                packageManager: .carthage,
-                name: name,
-                version: version,
-                author: author,
-                url: url
-            )
-        }
-        .subscribe(on: DispatchQueue.global(qos: .userInitiated))
-        .eraseToAnyPublisher()
+        return regex.matches(in: content, options: [], range: range)
+            .publisher
+            .compactMap { match in
+                makeRepository(
+                    origin: manifest.substring(with: match.range(at: 1)),
+                    source: manifest.substring(with: match.range(at: 2)),
+                    reference: manifest.substring(with: match.range(at: 3))
+                )
+            }
+            .subscribe(on: DispatchQueue.global(qos: .userInitiated))
+            .eraseToAnyPublisher()
     }
 }
 
 extension CarthageManifestDecodingStrategy {
-    private func makeVersion(from content: String, and match: NSTextCheckingResult) -> String {
-        let version: String = (content as NSString).substring(with: match.range(at: 3))
-        let pattern: NSRegularExpression = NSRegularExpression("\\w{40}")
-        let matches: [NSTextCheckingResult] = pattern.matches(
-            in: version,
-            options: [],
-            range: NSRange(location: 0, length: (version as NSString).length)
-        )
+    private func makeRepository(origin: String, source: String, reference: String) -> GithubRepository? {
+        let version: String = makeVersion(from: reference)
 
-        return matches.isEmpty ? version : String(version.prefix(7))
+        if origin == "binary" {
+            // Binaries only refer to a specification file, e.g., `https://host/Name.json`.
+            let fileName: String = source.components(separatedBy: "/").last ?? source
+            return .init(packageManager: .carthage, name: fileName.removing(suffix: ".json"), version: version)
+        }
+
+        // `github` is followed by `author/name` or, for GitHub Enterprise, by the address of the repository.
+        let isShortForm: Bool = origin == "github" && !source.contains("://")
+        let address: String = isShortForm ? "https://github.com/\(source)" : source
+
+        guard let components = GithubRepositoryUrlDecoder.components(from: address) else {
+            let name: String = (source.components(separatedBy: "/").last ?? source).removing(suffix: ".git")
+            return name.isEmpty ? nil : .init(packageManager: .carthage, name: name, version: version)
+        }
+
+        return .init(
+            packageManager: .carthage,
+            name: components.name,
+            version: version,
+            author: components.author,
+            url: components.url,
+            reference: reference
+        )
+    }
+
+    private func makeVersion(from version: String) -> String {
+        let isCommit: Bool = version.range(of: RegexPatterns.commit, options: .regularExpression) != nil
+
+        return isCommit ? String(version.prefix(7)) : version
     }
 }

@@ -1,6 +1,10 @@
 "app_name" = "Lizenzen";
 "privacy_policy.title" = "Datenschutzerklärung";
-"privacy_policy.url" = "https://www.iubenda.com/privacy-policy/44814089";
+"privacy_policy.url" = "https://licenses.linkandreas.de/privacy/de/";
+"website.title" = "Lizenzen-Website";
+"website.url" = "https://licenses.linkandreas.de/de/";
+"legal_notice.title" = "Impressum";
+"legal_notice.url" = "https://licenses.linkandreas.de/imprint/de/";
 "settings.title" = "Einstellungen";
 "settings.tabs.general.title" = "Allgemein";
 "settings.tabs.general.automatic_license_search.title" = "Automatische Lizenzsuche";
@@ -8,6 +12,7 @@
 "settings.tabs.token.description" = "Hinterlege dein persönliches GitHub API Zugangstoken, um mehr Anfragen an die GitHub API zu stellen.";
 "settings.tabs.token.placeholder" = "Bitte gebe dein persönliches Zugriffstoken ein";
 "error.github_rate_limit_exceeded" = "GitHub Anfragelimit überschritten. Bitte versuche es später erneut oder füge in den Einstellungen ein persönliches Zugriffstoken hinzu, um das Ratenlimit zu erhöhen.";
+"error.not_connected_to_internet" = "Keine Internetverbindung. Bitte überprüfe deine Verbindung und versuche es erneut.";
 "error.unauthorized" = "Authentifizierungsfehler: Bitte überprüfe dein persönliches Zugriffstoken in den Einstellungen.";
 "panel.open.title" = "Quelle";
 "panel.save.title" = "Ziel";
@@ -23,6 +28,8 @@
 "detail.list_entry.package_manager.title" = "Paket Manager:";
 "detail.list_entry.author.title" = "Autor:";
 "detail.list_entry.license_url.title" = "Lizenz URL:";
+"detail.list_entry.license_note.title" = "Hinweis:";
+"detail.list_entry.license_note.default_branch" = "Für die verwendete Version wurde keine Lizenz gefunden. Dies ist die aktuelle, die davon abweichen kann.";
 "detail.list_entry.license_name.title" = "Lizenz Name:";
 "detail.list_entry.license_content.title" = "Lizenz Inhalt:";
 "detail.placeholder.button.choose_manifests.title" = "Manifeste auswählen";
@@ -34,6 +41,9 @@
 "csv.header.license_url.title" = "Lizenz URL";
 "csv.header.license_name.title" = "Lizenz Name";
 "csv.header.license_content.title" = "Lizenz Inhalt";
+"csv.header.license_source.title" = "Lizenz Quelle";
+"csv.license_source.default_branch" = "Standard-Branch";
+"csv.license_source.resolved_version" = "Verwendete Version";
 "onboarding.title" = "Willkommen zu Lizenzen";
 "onboarding.subtitle" = "Suche und verwalte Lizenzen deiner Bibliotheken und exportiere sie als einzelne Tabelle (CSV).";
 "onboarding.supported_manifests.description" = "Die folgenden Paketmanagern werden unterstützt:";
