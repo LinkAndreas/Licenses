@@ -9,6 +9,7 @@ enum DomainError: Error {
     case notConnectedToInternet
     case githubRateLimitExceeded
     case unauthorized
+    case notFound
     case unexpected
 }
 
@@ -36,6 +37,9 @@ enum DomainErrorFactory: AphroditeDomainErrorFactory {
 
         case .unauthorized:
             return .unauthorized
+
+        case .notFound:
+            return .notFound
 
         default:
             return .unexpected

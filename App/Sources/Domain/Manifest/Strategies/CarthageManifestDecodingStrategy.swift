@@ -15,7 +15,7 @@ struct CarthageManifestDecodingStrategy: ManifestDecodingStrategy {
                 makeRepository(
                     origin: manifest.substring(with: match.range(at: 1)),
                     source: manifest.substring(with: match.range(at: 2)),
-                    version: makeVersion(from: manifest.substring(with: match.range(at: 3)))
+                    reference: manifest.substring(with: match.range(at: 3))
                 )
             }
             .subscribe(on: DispatchQueue.global(qos: .userInitiated))
@@ -24,7 +24,9 @@ struct CarthageManifestDecodingStrategy: ManifestDecodingStrategy {
 }
 
 extension CarthageManifestDecodingStrategy {
-    private func makeRepository(origin: String, source: String, version: String) -> GithubRepository? {
+    private func makeRepository(origin: String, source: String, reference: String) -> GithubRepository? {
+        let version: String = makeVersion(from: reference)
+
         if origin == "binary" {
             // Binaries only refer to a specification file, e.g., `https://host/Name.json`.
             let fileName: String = source.components(separatedBy: "/").last ?? source
@@ -45,7 +47,8 @@ extension CarthageManifestDecodingStrategy {
             name: components.name,
             version: version,
             author: components.author,
-            url: components.url
+            url: components.url,
+            reference: reference
         )
     }
 

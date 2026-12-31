@@ -10,6 +10,8 @@ class GithubRepository: Identifiable {
 
     var author: String?
     var url: URL?
+    /// The commit, tag or branch of the resolved version.
+    var reference: String?
     var license: GithubLicense?
 
     var isProcessing: Bool
@@ -20,6 +22,7 @@ class GithubRepository: Identifiable {
         version: String,
         author: String? = nil,
         url: URL? = nil,
+        reference: String? = nil,
         license: GithubLicense? = nil,
         isProcessing: Bool = false
     ) {
@@ -29,6 +32,7 @@ class GithubRepository: Identifiable {
         self.version = version
         self.author = author
         self.url = url
+        self.reference = reference
         self.license = license
         self.isProcessing = isProcessing
     }

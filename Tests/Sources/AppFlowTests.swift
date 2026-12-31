@@ -58,7 +58,7 @@ final class AppFlowTests: LicensesTestCase {
                 return .init(body: #"{"data_url":"https://specs.example.com/spec.json"}"#)
             case "https://specs.example.com/spec.json":
                 return .init(body: #"{"source":{"git":"https://github.com/pods/mono.git","commit":"abc"}}"#)
-            case "https://api.github.com/repos/pods/mono/license":
+            case "https://api.github.com/repos/pods/mono/license?ref=abc":
                 return .license("Apache License 2.0")
             default:
                 return .license("MIT License")
@@ -84,6 +84,63 @@ final class AppFlowTests: LicensesTestCase {
 
         XCTAssertEqual(licenses, ["b": "-", "c": "-", "p2": "-"])
         XCTAssertEqual(NetworkStub.requestedUrls, [])
+    }
+
+    /// Every package manager must ask for exactly the version that its manifest resolved.
+    func testFetchesLicensesOfResolvedVersions() throws {
+        let commit = String(repeating: "a1", count: 20)
+        NetworkStub.start { url in
+            switch url.host {
+            case "trunk.cocoapods.org":
+                return .init(body: #"{"data_url":"https://specs.example.com/\#(url.pathComponents[4])"}"#)
+            case "specs.example.com":
+                let reference = ["Tag": #""tag":"v3.0""#, "Commit": #""commit":"c0ffee","tag":"3.0""#, "Odd": #""tag":3"#]
+                let name = url.lastPathComponent
+                return .init(body: #"{"source":{"git":"https://github.com/pod/\#(name)",\#(reference[name]!)}}"#)
+            default:
+                return .license(url.query ?? "default branch")
+            }
+        }
+        try write(#"""
+        {"version":2,"pins":[
+          {"identity":"tag","location":"https://github.com/a/tag","state":{"version":"1.0.0","revision":"\#(commit)"}},
+          {"identity":"branch","location":"https://github.com/a/branch","state":{"branch":"main","revision":"beef"}},
+          {"identity":"old","location":"https://github.com/a/old","state":{"version":"1.0.0"}},
+          {"identity":"none","location":"https://github.com/a/none","state":{}}
+        ]}
+        """#, to: "Package.resolved")
+        try write("""
+        github "a/release" "v2.0"
+        github "a/commit" "\(commit)"
+        github "a/special" "feature/a+b&c"
+        """, to: "Cartfile.resolved")
+        try write("PODS:\n  - Tag (3.0)\n  - Commit (3.0)\n  - Odd (3.0)\n", to: "Podfile.lock")
+        search([folder])
+
+        XCTAssertEqual(licenses, [
+            "tag": "ref=\(commit)", "branch": "ref=beef", "old": "ref=1.0.0", "none": "default branch",
+            "release": "ref=v2.0", "commit": "ref=\(commit)", "special": "ref=feature/a%2Bb%26c",
+            "Tag": "ref=v3.0", "Commit": "ref=c0ffee", "Odd": "default branch"
+        ])
+        XCTAssertEqual(bloc.state.repositories.first { $0.name == "commit" }?.version, "a1a1a1a")
+    }
+
+    func testFallsBackToDefaultBranchOnlyIfVersionIsMissing() throws {
+        try write(pins(["https://github.com/a/b"]), to: "Package.resolved")
+        let address = "https://api.github.com/repos/a/b/license"
+
+        NetworkStub.start { $0.query == nil ? .license("MIT License") : .init(status: 404) }
+        search([folder])
+        XCTAssertEqual(licenses, ["b": "MIT License"])
+        XCTAssertEqual(NetworkStub.requestedUrls, [address + "?ref=1.0.0", address])
+
+        for response: NetworkStub.Response in [.rateLimited, .init(status: 401), .init(status: 500), .init(status: 404)] {
+            NetworkStub.start { _ in response }
+            states = []
+            search([folder])
+            XCTAssertEqual(licenses, ["b": "-"])
+            XCTAssertEqual(NetworkStub.requestedUrls.count, response.status == 404 ? 2 : 1, "\(response.status)")
+        }
     }
 
     func testExampleManifests() {

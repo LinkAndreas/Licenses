@@ -32,7 +32,8 @@ extension SwiftPmManifestDecodingStrategy {
             name: components.name,
             version: package.state.displayVersion,
             author: components.author,
-            url: components.url
+            url: components.url,
+            reference: package.state.reference
         )
     }
 }

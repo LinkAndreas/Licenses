@@ -25,7 +25,8 @@ struct CocoaPodsRepositoryProcessor: RepositoryProcessor {
         }
         .map { podSpec in
             guard
-                let repositoryUrl = podSpec?.source.git,
+                let source = podSpec?.source,
+                let repositoryUrl = source.git,
                 let components = GithubRepositoryUrlDecoder.components(from: repositoryUrl)
             else { return repository }
 
@@ -33,6 +34,7 @@ struct CocoaPodsRepositoryProcessor: RepositoryProcessor {
             let modifiedRepository: GithubRepository = repository
             modifiedRepository.url = components.url
             modifiedRepository.author = components.author
+            modifiedRepository.reference = source.reference
             return modifiedRepository
         }
         .catch { _ in Just<GithubRepository>(repository) }

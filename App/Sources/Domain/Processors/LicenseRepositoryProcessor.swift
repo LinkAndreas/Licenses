@@ -13,10 +13,7 @@ struct LicenseRepositoryProcessor: RepositoryProcessor {
                 .eraseToAnyPublisher()
         }
 
-        return API.requestMappedModel(
-            Github.license(name: name, author: author),
-            mapper: GithubLicenseModelMapper.map
-        )
+        return license(name: name, author: author, reference: repository.reference)
         .receive(on: RunLoop.main)
         .map { license in
             let modifiedRepository: GithubRepository = repository
@@ -24,6 +21,26 @@ struct LicenseRepositoryProcessor: RepositoryProcessor {
             return modifiedRepository
         }
         .catch { _ in Just<GithubRepository>(repository) }
+        .eraseToAnyPublisher()
+    }
+
+    /// Falls back to the default branch if the resolved version is gone or doesn't contain a license.
+    private func license(
+        name: String,
+        author: String,
+        reference: String?
+    ) -> AnyPublisher<GithubLicense, DomainError> {
+        API.requestMappedModel(
+            Github.license(name: name, author: author, reference: reference),
+            mapper: GithubLicenseModelMapper.map
+        )
+        .catch { error -> AnyPublisher<GithubLicense, DomainError> in
+            guard case .notFound = error, reference != nil else {
+                return Fail(error: error).eraseToAnyPublisher()
+            }
+
+            return license(name: name, author: author, reference: nil)
+        }
         .eraseToAnyPublisher()
     }
 }
