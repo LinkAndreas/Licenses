@@ -56,6 +56,79 @@ final class InterfaceTests: LicensesTestCase {
         XCTAssertEqual(settings.token, "abc")
     }
 
+    /// Uses the real keychain and preferences, but with names of its own.
+    func testTokenIsKeptInKeychain() throws {
+        let name = "de.linkandreas.licenses.tests.\(UUID().uuidString)"
+        let preferences = try XCTUnwrap(UserDefaults(suiteName: name))
+        func makeStore() -> TokenStore { .init(keychain: KeychainItem(service: name), preferences: preferences) }
+        defer {
+            _ = KeychainItem(service: name).save("")
+            preferences.removePersistentDomain(forName: name)
+        }
+
+        XCTAssertEqual(makeStore().token, "")
+
+        preferences.set("old", forKey: "token")
+        XCTAssertEqual(makeStore().token, "old", "The token of an earlier version must be moved")
+        XCTAssertNil(preferences.object(forKey: "token"), "The unencrypted token must be gone")
+        XCTAssertEqual(makeStore().token, "old")
+
+        let store = makeStore()
+        store.token = "nëw"
+        XCTAssertEqual(store.token, "nëw")
+        XCTAssertEqual(makeStore().token, "nëw")
+        XCTAssertNil(preferences.object(forKey: "token"))
+
+        store.token = ""
+        XCTAssertEqual(makeStore().token, "")
+
+        preferences.set("older", forKey: "token")
+        makeStore().token = "newer"
+        XCTAssertEqual(makeStore().token, "newer", "A replaced token must not come back")
+    }
+
+    func testTokenSurvivesUnavailableKeychain() throws {
+        let name = "de.linkandreas.licenses.tests.\(UUID().uuidString)"
+        let preferences = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { preferences.removePersistentDomain(forName: name) }
+        let keychain = KeychainStub()
+        func makeStore() -> TokenStore { .init(keychain: keychain, preferences: preferences) }
+
+        for (canSave, canRead) in [(false, false), (false, true), (true, false)] {
+            preferences.set("old", forKey: "token")
+            (keychain.canSave, keychain.canRead) = (canSave, canRead)
+            XCTAssertEqual(makeStore().token, "old")
+            XCTAssertEqual(preferences.string(forKey: "token"), "old", "The only copy must not be deleted")
+        }
+
+        (keychain.canSave, keychain.canRead) = (true, true)
+        makeStore().migrate()
+        XCTAssertNil(preferences.object(forKey: "token"), "The next launch must try again")
+        XCTAssertEqual(makeStore().token, "old")
+
+        let store = makeStore()
+        keychain.canRead = false
+        XCTAssertEqual(store.token, "")
+        keychain.canRead = true
+        XCTAssertEqual(store.token, "old", "A locked keychain must not be mistaken for a missing token")
+    }
+
+    func testTokenOfUserIsNotUsedInTests() {
+        let store = TokenStore(keychain: nil)
+        XCTAssertEqual(store.token, "")
+        store.token = "abc"
+        XCTAssertEqual(store.token, "abc")
+        XCTAssertEqual(TokenStore.shared.token, "")
+    }
+
+    func testTokenStoreIsThreadSafe() {
+        let store = TokenStore(keychain: nil)
+        DispatchQueue.concurrentPerform(iterations: 1_000) { index in
+            if index.isMultiple(of: 10) { store.token = "\(index)" } else { _ = store.token }
+        }
+        XCTAssertFalse(store.token.isEmpty)
+    }
+
     func testTokenIsOnlySentToGithub() {
         let settings = SettingsStub()
         let plugin = AuthPlugin(settingsDataSource: settings)
@@ -86,6 +159,19 @@ final class InterfaceTests: LicensesTestCase {
         for (key, value) in strings.flatMap({ $0 }) where key.hasSuffix(".url") {
             XCTAssertEqual(URL(string: value)?.scheme, "https", key)
         }
+    }
+}
+
+private final class KeychainStub: TokenKeychain {
+    var canSave: Bool = true
+    var canRead: Bool = true
+    private var token: String = ""
+
+    func read() -> String? { canRead ? token : nil }
+
+    func save(_ token: String) -> Bool {
+        if canSave { self.token = token }
+        return canSave
     }
 }
 
