@@ -1,10 +1,10 @@
 name: Release direct download
 
 on:
-  # Runs next to the App Store deploy on every merge into master; manual runs stay possible.
+  # Runs next to the App Store deploy on every merge into main; manual runs stay possible.
   push:
     branches:
-      - master
+      - main
   workflow_dispatch:
 
 permissions:

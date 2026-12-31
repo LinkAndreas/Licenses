@@ -70,7 +70,7 @@ Aphrodite package needs Git LFS (`brew install git-lfs`).
 
 ### Deploying to App Store Connect
 
-The [Deploy to App Store Connect](.github/workflows/deploy.yml) workflow runs on every merge into `master` and can
+The [Deploy to App Store Connect](.github/workflows/deploy.yml) workflow runs on every merge into `main` and can
 also be started manually from the Actions tab. On a self-hosted Mac runner (labels `self-hosted`, `macOS`) with Xcode
 and `xcbeautify` installed, it runs the tests, archives the app, and uploads the signed `.pkg` to App Store Connect.
 The build number is the number of the run plus 100. It needs these repository settings:

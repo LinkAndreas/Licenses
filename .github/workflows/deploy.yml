@@ -1,10 +1,10 @@
 name: Deploy to App Store Connect
 
 on:
-  # Every merge into master (a finished release or hotfix) deploys; manual runs stay possible.
+  # Every merge into main (a finished release or hotfix) deploys; manual runs stay possible.
   push:
     branches:
-      - master
+      - main
   workflow_dispatch:
 
 permissions:
