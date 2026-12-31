@@ -1,15 +1,17 @@
-![](assets/marketing/optimized/logo_light.png#gh-light-mode-only)
-![](assets/marketing/optimized/logo_dark.png#gh-dark-mode-only)
+<picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/marketing/optimized/logo_dark.png">
+    <img src="assets/marketing/optimized/logo_light.png" alt="Licenses: a native macOS app built using SwiftUI and Combine">
+</picture>
 
 <p align="center">
-    <a href="https://github.com/LinkAndreas/Aphrodite/releases">
-        <img src="https://img.shields.io/badge/Version-1.2-003049.svg"
-             alt="Version: 1.2">
+    <a href="https://github.com/LinkAndreas/Licenses/releases">
+        <img src="https://img.shields.io/badge/Version-1.2.0-003049.svg"
+             alt="Version: 1.2.0">
     </a>
-    <img src="https://img.shields.io/badge/Swift-5.3-D62828.svg"
-         alt="Swift: 5.3">
-    <img src="https://img.shields.io/badge/Platforms-%20macOS-F77F00.svg"
-        alt="Platforms: iOS">
+    <img src="https://img.shields.io/badge/Swift-5-D62828.svg"
+         alt="Swift: 5">
+    <img src="https://img.shields.io/badge/Platform-macOS%2012%2B-F77F00.svg"
+         alt="Platform: macOS 12 or later">
     <a href="https://github.com/LinkAndreas/Licenses/blob/develop/LICENSE">
         <img src="https://img.shields.io/badge/License-MIT-FCBF49.svg"
               alt="License: MIT">
@@ -17,6 +19,8 @@
 </p>
 
 <p align="center">
+  • <a href="#download">Download</a>
+  • <a href="#features">Features</a>
   • <a href="#motivation">Motivation</a>
   • <a href="#architecture">Architecture</a>
   • <a href="#development">Development</a>
@@ -27,26 +31,38 @@
 
 # Licenses
 
-Have you ever been asked to put together the list of licenses of all frameworks that are used within your iOS, iPad OS, or macOS app? Manually completing this task quickly becomes tedious but may be required due to legal- or customer requests.
+Have you ever been asked to put together the list of licenses of all frameworks that are used within your iOS, iPadOS, or macOS app? Manually completing this task quickly becomes tedious but may be required due to legal or customer requests.
 
 To mitigate this issue, I developed **Licenses**, a native macOS app that automates this procedure by collecting and exporting your licenses into a single spreadsheet (CSV) file.
 
-You can check out the latest version of *Licenses* in the Mac AppStore ([Link](https://apps.apple.com/us/app/licenses/id1545822966))
-
 <p align="center">
-    <img src="assets/marketing/optimized/licenses.png">
+    <img src="assets/marketing/optimized/licenses.png" alt="The Licenses app, showing a list of libraries and the license of the selected one">
 </p>
 
+## Download
+
+- [Mac App Store](https://apps.apple.com/us/app/licenses/id1545822966)
+- [Direct download](https://github.com/LinkAndreas/Licenses/releases/latest/download/Licenses.dmg) (`.dmg`, notarized by Apple)
+
+Version 1.2.0 requires macOS 12 or later. See the [version history](https://licenses.linkandreas.de/versions/en/) for
+what's new, and [licenses.linkandreas.de](https://licenses.linkandreas.de/) for more about the app.
+
+## Features
+
+- Reads the manifests of SwiftPM (`Package.resolved`), Carthage (`Cartfile.resolved`), and CocoaPods (`Podfile.lock`)
+- Looks up the license of the exact version you use on GitHub, and tells you when it had to use the one from the default branch
+- Exports all licenses into a single spreadsheet (CSV)
+- Takes an optional GitHub token for a higher request limit, and keeps it in the keychain
 
 ## Motivation
 
-This project aims to explore the capabilities of Swift UI on the Mac and to examine whether both Swift UI and Combine are ready to be used in production. I have documented the steps that I took as well as the challenges that I faced when building the project in the following article:
+This project aims to explore the capabilities of SwiftUI on the Mac and to examine whether both SwiftUI and Combine are ready to be used in production. I have documented the steps that I took as well as the challenges that I faced when building the project in the following article:
 
 - Building a native macOS app using SwiftUI and Combine ([GitHub](article.md)) ([Medium](https://linkandreas.medium.com/building-a-native-macos-app-using-swiftui-and-combine-ee076d337cef))
 
 ## Architecture
 
-*Licenses*, uses a redux-inspired architecture, as illustrated below, consisting of Data-, Bloc-, ViewStore- and UI-related components. This way, state changes only occur within the bloc's reducer function, transforming incoming actions as well as the current state to an updated state that is ultimately consumed by the UI.
+*Licenses* uses a redux-inspired architecture, as illustrated below, consisting of Data-, Bloc-, ViewStore- and UI-related components. This way, state changes only occur within the bloc's reducer function, transforming incoming actions as well as the current state to an updated state that is ultimately consumed by the UI.
 
 <p align="center">
     <img src="assets/documentation/optimized/architecture.png"
@@ -105,7 +121,7 @@ itself. It reuses the API key, `TEAM_ID` and `KEYCHAIN_PASSWORD` from above, plu
 ## Credits
 
 - LicensePlist - Masayuki Ono ([Reference](https://github.com/mono0926/LicensePlist))
-- The Composable Architecture - Point-Free] ([Reference](https://github.com/pointfreeco/swift-composable-architecture))
+- The Composable Architecture - Point-Free ([Reference](https://github.com/pointfreeco/swift-composable-architecture))
 - Redux like state Containers in SwiftUI - Swift with Majid ([Reference](https://swiftwithmajid.com/2019/09/18/redux-like-state-container-in-swiftui/))
 
 ## License
