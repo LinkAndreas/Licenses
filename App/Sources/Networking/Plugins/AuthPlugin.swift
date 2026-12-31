@@ -19,9 +19,10 @@ final class AuthPlugin: NetworkPlugin {
 
         var modifiedRequest: URLRequest = request
 
-        if !settingsDataSource.token.isEmpty {
+        let token: String = settingsDataSource.token.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !token.isEmpty {
             modifiedRequest.addValue(
-                "token \(settingsDataSource.token)",
+                "token \(token)",
                 forHTTPHeaderField: HttpHeaderField.authorization.rawValue
             )
         }

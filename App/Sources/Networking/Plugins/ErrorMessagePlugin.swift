@@ -13,20 +13,25 @@ extension String {
 }
 
 final class ErrorMessagePlugin: NetworkPlugin {
-    var targetScope: NetworkPluginTargetScope { .github }
+    var targetScope: NetworkPluginTargetScope { .universal }
 
     func didReceive(_ result: Result<NetworkResponse, AphroditeError>, target: NetworkTarget) {
         switch result {
         case .success:
+            guard target is Github else { return }
+
             post(errorMessage: nil)
 
         case let .failure(error):
             switch DomainErrorFactory.make(from: error) {
-            case .githubRateLimitExceeded:
+            case .githubRateLimitExceeded where target is Github:
                 post(errorMessage: L10n.Error.githubRateLimitExceeded)
 
-            case .unauthorized:
+            case .unauthorized where target is Github:
                 post(errorMessage: L10n.Error.unauthorized)
+
+            case .notConnectedToInternet:
+                post(errorMessage: L10n.Error.notConnectedToInternet)
 
             default:
                 break

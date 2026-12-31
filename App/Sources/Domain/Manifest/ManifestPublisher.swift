@@ -12,6 +12,11 @@ struct ManifestPublisher: Publisher {
     private let dispatchQueue: DispatchQueue = .global(qos: .userInitiated)
     private let filePaths: [URL]
 
+    /// Folders with checkouts of dependencies, whose own manifests do not belong to the project.
+    private let ignoredFolderNames: Set<String> = [
+        ".build", ".git", "Carthage", "Checkouts", "DerivedData", "node_modules", "Pods", "SourcePackages"
+    ]
+
     init(filePaths: [URL] = []) {
         self.filePaths = filePaths
     }
@@ -36,6 +41,11 @@ struct ManifestPublisher: Publisher {
                 if isDirectory.boolValue {
                     let enumerator = fileManager.enumerator(at: filePath, includingPropertiesForKeys: nil)
                     while let nextFilePath: URL = enumerator?.nextObject() as? URL {
+                        if ignoredFolderNames.contains(nextFilePath.lastPathComponent) {
+                            enumerator?.skipDescendants()
+                            continue
+                        }
+
                         guard let manifest = Manifest(fromFilePath: nextFilePath) else { continue }
 
                         self.subject.send(manifest)

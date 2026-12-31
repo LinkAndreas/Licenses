@@ -3,8 +3,8 @@
 
 <p align="center">
     <a href="https://github.com/LinkAndreas/Aphrodite/releases">
-        <img src="https://img.shields.io/badge/Version-1.1-003049.svg"
-             alt="Version: 1.1">
+        <img src="https://img.shields.io/badge/Version-1.2-003049.svg"
+             alt="Version: 1.2">
     </a>
     <img src="https://img.shields.io/badge/Swift-5.3-D62828.svg"
          alt="Swift: 5.3">

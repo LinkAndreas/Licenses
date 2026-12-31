@@ -7,17 +7,13 @@ enum CSVExporterError: Error {
 }
 
 protocol CSVExporter {
-    func exportCSV(fromRows rows: [[String]], toDestination destination: URL)
+    func exportCSV(fromRows rows: [[String]], toDestination destination: URL) throws
 }
 
 struct DefaultCSVExporter: CSVExporter {
-    func exportCSV(fromRows rows: [[String]], toDestination destination: URL) {
-        do {
-            let csvString: String = try makeCSV(fromRows: rows)
-            try csvString.write(to: destination, atomically: true, encoding: .utf8)
-        } catch {
-            print(error.localizedDescription)
-        }
+    func exportCSV(fromRows rows: [[String]], toDestination destination: URL) throws {
+        let csvString: String = try makeCSV(fromRows: rows)
+        try csvString.write(to: destination, atomically: true, encoding: .utf8)
     }
 
     private func makeCSV(fromRows rows: [[String]]) throws -> String {

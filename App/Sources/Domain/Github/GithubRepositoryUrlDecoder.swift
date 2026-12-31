@@ -5,43 +5,54 @@ import Foundation
 // Inspired by:
 // https://github.com/mono0926/LicensePlist/blob/master/Sources/LicensePlistCore/Entity/SwiftPackage.swift
 enum GithubRepositoryUrlDecoder {
-    static func decode(repositoryUrlString: String) -> (name: String, author: String)? {
-        guard let url = URL(string: repositoryUrlString) else { return nil }
+    struct Components: Equatable {
+        let host: String
+        let author: String?
+        let name: String
 
-        return decode(repositoryURL: url)
+        var isGithub: Bool { ["github.com", "www.github.com", "ssh.github.com"].contains(host) }
+
+        /// The web address of the repository, regardless of whether it was given as an SSH or HTTPS address.
+        var url: URL? { URL(string: "https://" + [host, author, name].compactMap { $0 }.joined(separator: "/")) }
     }
 
+    /// Returns the name and author of a repository on GitHub, or `nil` if it is hosted elsewhere.
     static func decode(repositoryURL: URL?) -> (name: String, author: String)? {
-        guard let repositoryURL = repositoryURL else { return nil }
-
-        let urlComponents: [String] = makeUrlComponents(from: repositoryURL.absoluteString)
-
         guard
-            let name = extractName(from: urlComponents),
-            let author = extractAuthor(from: urlComponents)
+            let repositoryURL = repositoryURL,
+            let components = components(from: repositoryURL.absoluteString),
+            components.isGithub,
+            let author = components.author
         else { return nil }
 
-        return (name, author)
-    }
-}
-
-extension GithubRepositoryUrlDecoder {
-    private static func extractName(from urlComponents: [String]) -> String? {
-        return urlComponents.last?.removing(suffix: ".git")
+        return (components.name, author)
     }
 
-    private static func extractAuthor(from urlComponents: [String]) -> String? {
-        if urlComponents.count >= 3 {
-            return urlComponents[urlComponents.count - 2]
+    /// Splits the address of a remote repository on any host, e.g., `https://host/author/name.git`,
+    /// `ssh://git@host/author/name.git` or `git@host:author/name.git`. Returns `nil` for local paths.
+    static func components(from repositoryUrlString: String) -> Components? {
+        var address: String = repositoryUrlString.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if let schemeSeparator = address.range(of: "://") {
+            guard address[..<schemeSeparator.lowerBound].lowercased() != "file" else { return nil }
+
+            address = String(address[schemeSeparator.upperBound...])
+        } else if let colon = address.firstIndex(of: ":"), !address[..<colon].contains("/") {
+            address.replaceSubrange(colon ... colon, with: "/")
         } else {
-            return urlComponents.first?.components(separatedBy: ":").last
+            return nil
         }
-    }
 
-    private static func makeUrlComponents(from urlString: String) -> [String] {
-        return urlString
-            .replacingOccurrences(of: "https://", with: "")
-            .replacingOccurrences(of: "http://", with: "")
-            .components(separatedBy: "/")
+        address = address.components(separatedBy: CharacterSet(charactersIn: "?#"))[0]
+
+        var path: [String] = address.components(separatedBy: "/").filter { !$0.isEmpty }
+        guard path.count >= 2 else { return nil }
+
+        let hostWithoutUser: String = path.removeFirst().components(separatedBy: "@").last ?? ""
+        let host: String = hostWithoutUser.components(separatedBy: ":")[0].lowercased()
+        let name: String = path.removeLast().removing(suffix: ".git")
+        guard !host.isEmpty, !name.isEmpty else { return nil }
+
+        return .init(host: host, author: path.isEmpty ? nil : path.joined(separator: "/"), name: name)
     }
 }

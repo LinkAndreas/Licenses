@@ -98,6 +98,8 @@ internal enum L10n {
   internal enum Error {
     /// GitHub Request limit exceeded. Please try again later or add a personal access token in preferences to increase your rate limit.
     internal static let githubRateLimitExceeded = L10n.tr("Localizable", "error.github_rate_limit_exceeded")
+    /// No internet connection. Please check your connection and try again.
+    internal static let notConnectedToInternet = L10n.tr("Localizable", "error.not_connected_to_internet")
     /// Unauthorized, please verify your personal access token in preferences.
     internal static let unauthorized = L10n.tr("Localizable", "error.unauthorized")
   }
