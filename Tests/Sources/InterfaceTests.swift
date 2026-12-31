@@ -65,7 +65,7 @@ final class InterfaceTests: LicensesTestCase {
             settings.token = token
             var result: String?
             let publisher = isGithub
-                ? plugin.prepare(request, target: Github.license(name: "a", author: "b"))
+                ? plugin.prepare(request, target: Github.license(name: "a", author: "b", reference: nil))
                 : plugin.prepare(request, target: Generic.data(url: request.url!))
             _ = publisher.sink { result = $0.value(forHTTPHeaderField: "Authorization") }
             return result
