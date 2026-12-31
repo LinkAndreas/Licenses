@@ -16,7 +16,7 @@ enum AppAction: Equatable {
     case add(repository: GithubRepository)
     case handle(providers: [NSItemProvider])
     case fetchLicenses
-    case exportLicenses(destination: URL)
+    case exportLicenses(destination: URL, format: ExportFormat = .csv)
     case updateIsTargeted(value: Bool)
     case registerErrorMessageSubscription
     case unregisterFromErrorMessageSubscription

@@ -50,8 +50,8 @@ struct ToolbarItems: ToolbarContent {
             .help(store.refreshItemState.hint)
             Button(
                 action: {
-                    FileExporter.exportFile { destination in
-                        store.send(.didChooseExportDestination(destination))
+                    FileExporter.exportFile(noticesWarning: store.noticesWarning) { destination, format in
+                        store.send(.didChooseExportDestination(destination, format))
                     }
                 },
                 label: {

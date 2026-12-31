@@ -7,6 +7,7 @@ struct ToolbarItemsState: Equatable {
     let chooseManifestsItemState: ToolbarItemState
     let refreshItemState: ToolbarItemState
     let exportItemState: ToolbarItemState
+    let noticesWarning: String?
 }
 
 struct ToolbarItemState: Equatable {

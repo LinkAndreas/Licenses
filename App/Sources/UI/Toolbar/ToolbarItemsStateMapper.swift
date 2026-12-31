@@ -28,7 +28,9 @@ enum ToolbarItemsStateMapper {
                 isDisabled: state.isProcessing,
                 hint: L10n.Toolbar.ExportLicenses.tooltip,
                 imageSystemName: "square.and.arrow.up"
-            )
+            ),
+            // The export is disabled while licenses are fetched.
+            noticesWarning: state.isProcessing ? nil : NoticesWarning.makeMessage(for: state.repositories)
         )
     }
 }

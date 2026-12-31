@@ -52,7 +52,24 @@ what's new, and [licenses.linkandreas.de](https://licenses.linkandreas.de/) for 
 - Reads the manifests of SwiftPM (`Package.resolved`), Carthage (`Cartfile.resolved`), and CocoaPods (`Podfile.lock`)
 - Looks up the license of the exact version you use on GitHub, and tells you when it had to use the one from the default branch
 - Exports all licenses into a single spreadsheet (CSV)
+- From version 1.3.0: exports the license texts for the Settings.bundle of an iOS app, or as a Markdown file
 - Takes an optional GitHub token for a higher request limit, and keeps it in the keychain
+
+### Licenses in the Settings app
+
+Export the licenses in the format *Settings.bundle (iOS)*, add the file `Acknowledgements.plist` to the Settings.bundle
+of your app, and link it in its `Root.plist`:
+
+```xml
+<dict>
+    <key>Type</key>
+    <string>PSChildPaneSpecifier</string>
+    <key>Title</key>
+    <string>Acknowledgements</string>
+    <key>File</key>
+    <string>Acknowledgements</string>
+</dict>
+```
 
 ## Motivation
 
