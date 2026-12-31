@@ -3,8 +3,8 @@
 enum ToolbarItemsActionMapper {
     static func map(action: ToolbarItemsAction) -> AppAction {
         switch action {
-        case let .didChooseExportDestination(filePath):
-            return .exportLicenses(destination: filePath)
+        case let .didChooseExportDestination(filePath, format):
+            return .exportLicenses(destination: filePath, format: format)
 
         case let .didChooseManifests(filePaths):
             return .searchManifests(filePaths: filePaths)

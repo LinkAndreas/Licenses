@@ -127,6 +127,35 @@ internal enum L10n {
     internal static let url = L10n.tr("Localizable", "legal_notice.url")
   }
 
+  internal enum Notices {
+    /// This project uses the following third-party libraries.
+    internal static let introduction = L10n.tr("Localizable", "notices.introduction")
+    /// Acknowledgements
+    internal static let title = L10n.tr("Localizable", "notices.title")
+    internal enum Warning {
+      /// No license was found for the version you use of these libraries. The file contains the current one, which may differ: %@
+      internal static func defaultBranch(_ p1: Any) -> String {
+        return L10n.tr("Localizable", "notices.warning.default_branch", String(describing: p1))
+      }
+      /// No license was found for these libraries. They will be missing from the file: %@
+      internal static func missing(_ p1: Any) -> String {
+        return L10n.tr("Localizable", "notices.warning.missing", String(describing: p1))
+      }
+      /// and %d more
+      internal static func more(_ p1: Int) -> String {
+        return L10n.tr("Localizable", "notices.warning.more", p1)
+      }
+      /// Check these licenses before you publish them
+      internal static let title = L10n.tr("Localizable", "notices.warning.title")
+      internal enum Button {
+        /// Cancel
+        internal static let cancel = L10n.tr("Localizable", "notices.warning.button.cancel")
+        /// Export Anyway
+        internal static let export = L10n.tr("Localizable", "notices.warning.button.export")
+      }
+    }
+  }
+
   internal enum Onboarding {
     /// Search and collect licenses of your libraries and export them into a single spreadsheet file (CSV).
     internal static let subtitle = L10n.tr("Localizable", "onboarding.subtitle")
@@ -164,6 +193,28 @@ internal enum L10n {
       internal static let filename = L10n.tr("Localizable", "panel.save.filename")
       /// Destination
       internal static let title = L10n.tr("Localizable", "panel.save.title")
+      internal enum Format {
+        /// Format:
+        internal static let title = L10n.tr("Localizable", "panel.save.format.title")
+        internal enum Csv {
+          /// All libraries with their versions and licenses, for example for customers or legal teams.
+          internal static let hint = L10n.tr("Localizable", "panel.save.format.csv.hint")
+          /// Spreadsheet (CSV)
+          internal static let title = L10n.tr("Localizable", "panel.save.format.csv.title")
+        }
+        internal enum Markdown {
+          /// A readable file with all license texts, for example for a repository or website.
+          internal static let hint = L10n.tr("Localizable", "panel.save.format.markdown.hint")
+          /// Markdown
+          internal static let title = L10n.tr("Localizable", "panel.save.format.markdown.title")
+        }
+        internal enum SettingsBundle {
+          /// Shows the licenses in the Settings app. Add the file to your Settings.bundle and link it in Root.plist.
+          internal static let hint = L10n.tr("Localizable", "panel.save.format.settings_bundle.hint")
+          /// Settings.bundle (iOS)
+          internal static let title = L10n.tr("Localizable", "panel.save.format.settings_bundle.title")
+        }
+      }
     }
   }
 

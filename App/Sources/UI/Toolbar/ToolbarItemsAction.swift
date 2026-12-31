@@ -4,6 +4,6 @@ import Foundation
 
 enum ToolbarItemsAction {
     case didChooseManifests([URL])
-    case didChooseExportDestination(URL)
+    case didChooseExportDestination(URL, ExportFormat)
     case didTriggerRefresh
 }

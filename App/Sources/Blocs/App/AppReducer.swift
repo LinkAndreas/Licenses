@@ -120,11 +120,9 @@ struct AppReducer: BlocReducer {
                 .append(AppAction.didStopFetchingLicenses)
                 .eraseToEffect()
 
-        case let .exportLicenses(destination):
-            let csvRows: [[String]] = environment.csvRowFactory.makeRows(from: state.repositories)
-
+        case let .exportLicenses(destination, format):
             do {
-                try environment.csvExporter.exportCSV(fromRows: csvRows, toDestination: destination)
+                try environment.export(state.repositories, to: destination, format: format)
                 state.errorMessage = nil
             } catch {
                 state.errorMessage = error.localizedDescription
