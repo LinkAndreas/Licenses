@@ -1,6 +1,10 @@
 "app_name" = "Lizenzen";
 "privacy_policy.title" = "Datenschutzerklärung";
-"privacy_policy.url" = "https://www.iubenda.com/privacy-policy/44814089";
+"privacy_policy.url" = "https://licenses.linkandreas.de/privacy/de/";
+"website.title" = "Lizenzen-Website";
+"website.url" = "https://licenses.linkandreas.de/de/";
+"legal_notice.title" = "Impressum";
+"legal_notice.url" = "https://licenses.linkandreas.de/imprint/de/";
 "settings.title" = "Einstellungen";
 "settings.tabs.general.title" = "Allgemein";
 "settings.tabs.general.automatic_license_search.title" = "Automatische Lizenzsuche";

@@ -102,6 +102,13 @@ internal enum L10n {
     internal static let unauthorized = L10n.tr("Localizable", "error.unauthorized")
   }
 
+  internal enum LegalNotice {
+    /// Legal Notice
+    internal static let title = L10n.tr("Localizable", "legal_notice.title")
+    /// https://licenses.linkandreas.de/imprint/en/
+    internal static let url = L10n.tr("Localizable", "legal_notice.url")
+  }
+
   internal enum Onboarding {
     /// Search and collect licenses of your libraries and export them into a single spreadsheet file (CSV).
     internal static let subtitle = L10n.tr("Localizable", "onboarding.subtitle")
@@ -145,7 +152,7 @@ internal enum L10n {
   internal enum PrivacyPolicy {
     /// Privacy Policy
     internal static let title = L10n.tr("Localizable", "privacy_policy.title")
-    /// https://www.iubenda.com/privacy-policy/89287502
+    /// https://licenses.linkandreas.de/privacy/en/
     internal static let url = L10n.tr("Localizable", "privacy_policy.url")
   }
 
@@ -189,6 +196,13 @@ internal enum L10n {
       /// Toggle Menu
       internal static let tooltip = L10n.tr("Localizable", "toolbar.toggle_menu.tooltip")
     }
+  }
+
+  internal enum Website {
+    /// Licenses Website
+    internal static let title = L10n.tr("Localizable", "website.title")
+    /// https://licenses.linkandreas.de/
+    internal static let url = L10n.tr("Localizable", "website.url")
   }
 }
 // swiftlint:enable explicit_type_interface function_parameter_count identifier_name line_length

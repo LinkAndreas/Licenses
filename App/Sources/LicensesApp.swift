@@ -19,16 +19,22 @@ struct LicensesApp: App {
                 )
         }.commands {
             CommandGroup(after: .help) {
-                Button(L10n.PrivacyPolicy.title) {
-                    guard let url = URL(string: L10n.PrivacyPolicy.url) else { return }
-
-                    NSWorkspace.shared.open(url)
-                }
+                linkButton(title: L10n.Website.title, url: L10n.Website.url)
+                linkButton(title: L10n.PrivacyPolicy.title, url: L10n.PrivacyPolicy.url)
+                linkButton(title: L10n.LegalNotice.title, url: L10n.LegalNotice.url)
             }
         }
 
         Settings {
             SettingsContainerView()
+        }
+    }
+
+    private func linkButton(title: String, url: String) -> some View {
+        Button(title) {
+            guard let url = URL(string: url) else { return }
+
+            NSWorkspace.shared.open(url)
         }
     }
 }
