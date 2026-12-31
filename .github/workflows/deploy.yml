@@ -1,0 +1,211 @@
+name: Deploy to App Store Connect
+
+on:
+  # Every merge into master (a finished release or hotfix) deploys; manual runs stay possible.
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never upload two builds at once; a newer run waits for the running one to finish.
+concurrency:
+  group: deploy-app-store-connect
+  cancel-in-progress: false
+
+jobs:
+  archive-and-deploy:
+    name: Archive and deploy (macOS)
+    runs-on: [self-hosted, macOS]
+
+    steps:
+      - name: Select the newest Xcode
+        run: |
+          # The newest released Xcode on the runner, so a new Xcode needs no change here. Betas are
+          # skipped (their build number ends in a letter): App Store Connect refuses builds from them.
+          DEVELOPER_DIR=$(python3 -c '
+          import glob, plistlib, re
+          xcodes = []
+          for app in glob.glob("/Applications/Xcode*.app"):
+              try:
+                  with open(app + "/Contents/version.plist", "rb") as f:
+                      info = plistlib.load(f)
+              except OSError:
+                  continue
+              if re.search("[a-z]$", info.get("ProductBuildVersion", "")):
+                  continue
+              xcodes.append(([int(p) for p in info["CFBundleShortVersionString"].split(".")], app))
+          print(max(xcodes)[1] + "/Contents/Developer")')
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$DEVELOPER_DIR" xcodebuild -version
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      # Xcode refuses to load Aphrodite without Git LFS, because its default branch keeps pictures in
+      # LFS. The released version has none, so Xcode gets it from a local copy of that version.
+      - name: Fetch Aphrodite
+        run: |
+          VERSION=$(python3 -c '
+          import json
+          with open("Licenses.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved") as f:
+              resolved = json.load(f)
+          pins = resolved.get("object", resolved)["pins"]
+          print(next(p["state"]["version"] for p in pins if p.get("package", p.get("identity")).lower() == "aphrodite"))')
+          rm -rf "$RUNNER_TEMP/Aphrodite"
+          git clone --quiet https://github.com/LinkAndreas/Aphrodite.git "$RUNNER_TEMP/Aphrodite"
+          git -C "$RUNNER_TEMP/Aphrodite" checkout --quiet "$VERSION"
+          {
+            echo "GIT_CONFIG_COUNT=2"
+            echo "GIT_CONFIG_KEY_0=url.file://$RUNNER_TEMP/Aphrodite.insteadOf"
+            echo "GIT_CONFIG_VALUE_0=https://github.com/LinkAndreas/Aphrodite.git"
+            echo "GIT_CONFIG_KEY_1=protocol.file.allow"
+            echo "GIT_CONFIG_VALUE_1=always"
+          } >> "$GITHUB_ENV"
+
+      # A failing test stops the deploy before anything is signed or uploaded.
+      - name: Run tests
+        run: |
+          set -o pipefail && xcodebuild test \
+            -project Licenses.xcodeproj \
+            -scheme Licenses \
+            -destination 'platform=macOS' \
+            -derivedDataPath "$RUNNER_TEMP/TestDerivedData" \
+            -scmProvider system \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
+            -packageCachePath "$RUNNER_TEMP/PackageCache" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY=- \
+            DEVELOPMENT_TEAM= | xcbeautify
+
+      - name: Install App Store Connect API Key
+        env:
+          API_KEY_BASE64: ${{ secrets.API_KEY_BASE64 }}
+          API_KEY_ID: ${{ secrets.API_KEY_ID }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/private_keys"
+          echo -n "$API_KEY_BASE64" | base64 --decode -o "$RUNNER_TEMP/private_keys/AuthKey_$API_KEY_ID.p8"
+          # altool reads the key from this per-job folder, so jobs on the same Mac never share or delete each other's key.
+          echo "API_PRIVATE_KEYS_DIR=$RUNNER_TEMP/private_keys" >> "$GITHUB_ENV"
+
+      - name: Install Signing Certificates
+        env:
+          MAC_SIGNING_CERTIFICATE_BASE64: ${{ secrets.MAC_SIGNING_CERTIFICATE_BASE64 }}
+          MAC_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.MAC_SIGNING_CERTIFICATE_PASSWORD }}
+          MAC_INSTALLER_CERTIFICATE_BASE64: ${{ secrets.MAC_INSTALLER_CERTIFICATE_BASE64 }}
+          MAC_INSTALLER_CERTIFICATE_PASSWORD: ${{ secrets.MAC_INSTALLER_CERTIFICATE_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          KEYCHAIN_PATH=$RUNNER_TEMP/app-signing.keychain-db
+
+          # Create Keychain
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+
+          # Decode a base64 .p12 and import it into the keychain.
+          import_certificate() {
+            local CERTIFICATE_PATH=$RUNNER_TEMP/$1.p12
+            echo -n "$2" | base64 --decode -o "$CERTIFICATE_PATH"
+            security import "$CERTIFICATE_PATH" -P "$3" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          }
+
+          # The app is signed with an Apple Distribution certificate, the .pkg around it with a
+          # Mac Installer Distribution certificate.
+          import_certificate mac_signing_certificate "$MAC_SIGNING_CERTIFICATE_BASE64" "$MAC_SIGNING_CERTIFICATE_PASSWORD"
+          import_certificate mac_installer_certificate "$MAC_INSTALLER_CERTIFICATE_BASE64" "$MAC_INSTALLER_CERTIFICATE_PASSWORD"
+
+          # Let codesign use the key without a UI prompt; without this it fails with errSecInternalComponent.
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH" > /dev/null
+
+          # Add the keychain to the search list rather than replacing it: the runner is a regular Mac
+          # whose login keychain must stay searchable once the cleanup deletes this one.
+          security list-keychains -d user -s "$KEYCHAIN_PATH" $(security list-keychains -d user | tr -d '"')
+
+          # Sign with the full name of the certificate imported above, so a distribution
+          # certificate in the runner's login keychain can't be picked instead.
+          SIGNING_IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | grep -o "\"Apple Distribution: [^\"]*\"" | head -n 1 | tr -d '"')
+          if [ -z "$SIGNING_IDENTITY" ]; then
+            echo "No \"Apple Distribution\" certificate found in the imported signing certificates."
+            exit 1
+          fi
+          echo "Signing identity: $SIGNING_IDENTITY"
+          echo "SIGNING_IDENTITY=$SIGNING_IDENTITY" >> "$GITHUB_ENV"
+
+      - name: Install Provisioning Profile
+        env:
+          PROVISIONING_PROFILE_BASE64: ${{ secrets.PROVISIONING_PROFILE_BASE64 }}
+        run: |
+          # Xcode 16 and later read profiles from UserData; older tools still look in MobileDevice.
+          for PROFILES_DIR in ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles ~/Library/MobileDevice/Provisioning\ Profiles; do
+            mkdir -p "$PROFILES_DIR"
+            echo -n "$PROVISIONING_PROFILE_BASE64" | base64 --decode -o "$PROFILES_DIR/licenses.provisionprofile"
+          done
+
+      - name: Configure export options
+        env:
+          TEAM_ID: ${{ vars.TEAM_ID }}
+          PROVISIONING_PROFILE_NAME: ${{ secrets.PROVISIONING_PROFILE_NAME }}
+        run: |
+          sed -i '' "s|{{TEAM_ID}}|$TEAM_ID|g" Config/ExportOptions.plist
+          sed -i '' "s|{{SIGNING_IDENTITY}}|$SIGNING_IDENTITY|g" Config/ExportOptions.plist
+          sed -i '' "s|{{PROVISIONING_PROFILE_NAME}}|$PROVISIONING_PROFILE_NAME|g" Config/ExportOptions.plist
+
+      # App Store Connect already has builds up to 8, and a Mac app's build number must always rise.
+      - name: Set build number
+        run: |
+          BUILD_NUMBER=$((100 + GITHUB_RUN_NUMBER))
+          echo "Build number: $BUILD_NUMBER"
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+
+      # PROFILE_Licenses gives the app target its profile;
+      # the package's targets resolve PROFILE_<name> to nothing and stay unprovisioned.
+      - name: Build, Sign and Archive
+        env:
+          TEAM_ID: ${{ vars.TEAM_ID }}
+          PROVISIONING_PROFILE_NAME: ${{ secrets.PROVISIONING_PROFILE_NAME }}
+        run: |
+          set -o pipefail && xcodebuild clean archive \
+            -project Licenses.xcodeproj \
+            -scheme Licenses \
+            -archivePath $RUNNER_TEMP/Licenses.xcarchive \
+            -configuration Release \
+            -destination 'generic/platform=macOS' \
+            -derivedDataPath "$RUNNER_TEMP/ArchiveDerivedData" \
+            -scmProvider system \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
+            -packageCachePath "$RUNNER_TEMP/PackageCache" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="$SIGNING_IDENTITY" \
+            PROFILE_Licenses="$PROVISIONING_PROFILE_NAME" \
+            'PROVISIONING_PROFILE_SPECIFIER=$(PROFILE_$(TARGET_NAME))' | xcbeautify
+
+      - name: Export archive
+        run: |
+          set -o pipefail && xcodebuild -exportArchive \
+            -archivePath $RUNNER_TEMP/Licenses.xcarchive \
+            -exportOptionsPlist Config/ExportOptions.plist \
+            -exportPath $RUNNER_TEMP | xcbeautify
+
+      - name: Upload Build Artifact to App Store Connect
+        run: |
+          xcrun altool --upload-app \
+            -f ${{ runner.temp }}/Licenses.pkg \
+            -t macos \
+            --apiKey ${{ secrets.API_KEY_ID }} \
+            --apiIssuer ${{ secrets.API_KEY_ISSUER_ID }}
+
+      - name: Clean up keychain, provisioning profile and API key
+        if: ${{ always() }}
+        run: |
+          security delete-keychain $RUNNER_TEMP/app-signing.keychain-db || true
+          rm -f ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles/licenses.provisionprofile
+          rm -f ~/Library/MobileDevice/Provisioning\ Profiles/licenses.provisionprofile
+          rm -rf "$RUNNER_TEMP/private_keys"
