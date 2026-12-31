@@ -14,14 +14,14 @@ struct LicenseRepositoryProcessor: RepositoryProcessor {
         }
 
         return license(name: name, author: author, reference: repository.reference)
-        .receive(on: RunLoop.main)
-        .map { license in
-            let modifiedRepository: GithubRepository = repository
-            modifiedRepository.license = license
-            return modifiedRepository
-        }
-        .catch { _ in Just<GithubRepository>(repository) }
-        .eraseToAnyPublisher()
+            .receive(on: RunLoop.main)
+            .map { license in
+                let modifiedRepository: GithubRepository = repository
+                modifiedRepository.license = license
+                return modifiedRepository
+            }
+            .catch { _ in Just<GithubRepository>(repository) }
+            .eraseToAnyPublisher()
     }
 
     /// Falls back to the default branch if the resolved version is gone or doesn't contain a license.
@@ -32,7 +32,11 @@ struct LicenseRepositoryProcessor: RepositoryProcessor {
     ) -> AnyPublisher<GithubLicense, DomainError> {
         API.requestMappedModel(
             Github.license(name: name, author: author, reference: reference),
-            mapper: GithubLicenseModelMapper.map
+            mapper: { (entity: GithubLicenseEntity) -> GithubLicense in
+                var license: GithubLicense = GithubLicenseModelMapper.map(from: entity)
+                license.isFromDefaultBranch = reference == nil
+                return license
+            }
         )
         .catch { error -> AnyPublisher<GithubLicense, DomainError> in
             guard case .notFound = error, reference != nil else {
