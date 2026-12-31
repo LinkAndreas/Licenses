@@ -1,0 +1,14 @@
+# Keeps the actions used by the workflows up to date. Aphrodite, the only package, is
+# our own, so the workflows are the only thing to watch.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: CI
+    groups:
+      actions:
+        patterns: ["*"]

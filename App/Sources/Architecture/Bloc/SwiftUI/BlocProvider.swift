@@ -1,12 +1,20 @@
 //  Copyright © 2021 Andreas Link. All rights reserved.
 
-import Combine
 import SwiftUI
 
 struct BlocProvider<State: Equatable, Action, Environment>: View {
-    @StateObject private var bloc: Bloc<State, Action, Environment>
+    /// Keeps the bloc together with the content that is connected to it.
+    ///
+    /// SwiftUI may recreate the provider at any time, but creates the holder only once.
+    private final class Holder: ObservableObject {
+        let content: AnyView
 
-    private let content: AnyView
+        init(content: AnyView) {
+            self.content = content
+        }
+    }
+
+    @StateObject private var holder: Holder
 
     init<Content: View>(
         initialState: State,
@@ -14,17 +22,16 @@ struct BlocProvider<State: Equatable, Action, Environment>: View {
         environment: Environment,
         @ViewBuilder content: @escaping (Bloc<State, Action, Environment>) -> Content
     ) {
-        let bloc: Bloc<State, Action, Environment> = .init(
-            initialState: initialState,
-            reducer: reducer,
-            environment: environment
+        self._holder = .init(
+            wrappedValue: Holder(
+                content: content(
+                    Bloc(initialState: initialState, reducer: reducer, environment: environment)
+                ).eraseToAnyView()
+            )
         )
-
-        self._bloc = .init(wrappedValue: bloc)
-        self.content = content(bloc).eraseToAnyView()
     }
 
     var body: some View {
-        content
+        holder.content
     }
 }

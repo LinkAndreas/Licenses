@@ -1,5 +1,7 @@
 //  Copyright © 2021 Andreas Link. All rights reserved.
 
+import Foundation
+
 struct CSVRowFactory {
     func makeRows(from repositories: [GithubRepository]) -> [[String]] {
         [makeHeaderRow()] + repositories.map(makeRow(from:))
@@ -35,7 +37,8 @@ extension CSVRowFactory {
 
     private func normalize(row: [String]) -> [String] {
         row.map { string in
-            guard string.contains("\"") || string.contains(",") else { return string }
+            let specialCharacters: CharacterSet = .init(charactersIn: "\",\r\n")
+            guard string.rangeOfCharacter(from: specialCharacters) != nil else { return string }
 
             let doubleQuotesEscapedString: String = string.replacingOccurrences(of: "\"", with: "\"\"")
             return "\("\"")\(doubleQuotesEscapedString)\("\"")"

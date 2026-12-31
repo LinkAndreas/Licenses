@@ -17,7 +17,10 @@ struct AppReducer: BlocReducer {
         case let .add(repository):
             let isConsideredEqual: (GithubRepository) -> ((GithubRepository) -> Bool) = { lhs in
                 return { rhs in
-                    lhs.name == rhs.name && lhs.version == rhs.version && lhs.packageManager == rhs.packageManager
+                    lhs.name == rhs.name
+                        && lhs.author == rhs.author
+                        && lhs.version == rhs.version
+                        && lhs.packageManager == rhs.packageManager
                 }
             }
 
@@ -33,17 +36,12 @@ struct AppReducer: BlocReducer {
             state.errorMessage = message
             return .none
 
-        case .startSearchingManifests:
-            state.isProcessing = true
-            state.repositories = []
-            state.selection = nil
-            return .none
-
         case .stopSearchingManifests:
             state.isProcessing = false
             guard environment.settingsDataSource.isAutomaticFetchEnabled else { return .none }
 
-            return Effect(value: AppAction.fetchLicenses)
+            // Continue right away, so that no other search can start in between.
+            return reduce(state: &state, action: .fetchLicenses, environment: environment)
 
         case let .updateIsTargeted(isTargeted):
             state.isTargeted = isTargeted
@@ -89,16 +87,19 @@ struct AppReducer: BlocReducer {
                 .eraseToEffect()
 
         case let .didProcess(repository):
-            if let index = state.repositories.firstIndex(where: { $0.id == repository.id }) {
-                state.repositories[index] = repository
-                state.repositories[index].isProcessing = false
-            }
+            guard let index = state.repositories.firstIndex(where: { $0.id == repository.id }) else { return .none }
 
+            state.repositories[index] = repository
+            state.repositories[index].isProcessing = false
             state.remainingRepositories -= 1
 
             return Effect(value: AppAction.updateProgress)
 
         case .fetchLicenses:
+            guard !state.isProcessing else { return .none }
+
+            state.isProcessing = true
+
             return state.repositories
                 .filter { $0.license == nil }
                 .publisher
@@ -120,12 +121,15 @@ struct AppReducer: BlocReducer {
                 .eraseToEffect()
 
         case let .exportLicenses(destination):
-            state.isProcessing = true
-
             let csvRows: [[String]] = environment.csvRowFactory.makeRows(from: state.repositories)
-            environment.csvExporter.exportCSV(fromRows: csvRows, toDestination: destination)
 
-            state.isProcessing = false
+            do {
+                try environment.csvExporter.exportCSV(fromRows: csvRows, toDestination: destination)
+                state.errorMessage = nil
+            } catch {
+                state.errorMessage = error.localizedDescription
+            }
+
             return .none
 
         case let .handle(providers):
@@ -169,6 +173,14 @@ struct AppReducer: BlocReducer {
             return Effect(value: AppAction.searchManifests(filePaths: [swiftPmUrl, cartfileUrl, cocoapodsUrl]))
 
         case let .searchManifests(filePaths):
+            // Files can still be dropped while a search is running, whose results would otherwise get mixed up.
+            guard !state.isProcessing else { return .none }
+
+            state.isProcessing = true
+            state.repositories = []
+            state.selection = nil
+            state.errorMessage = nil
+
             return environment.manifestPublisher(filePaths: filePaths)
                 .flatMap { (manifest: Manifest) -> AnyPublisher<GithubRepository, Never> in
                     switch manifest.packageManager {
@@ -184,7 +196,6 @@ struct AppReducer: BlocReducer {
                 }
                 .receive(on: RunLoop.main)
                 .map(AppAction.add(repository:))
-                .prepend(AppAction.startSearchingManifests)
                 .append(AppAction.stopSearchingManifests)
                 .eraseToEffect()
 

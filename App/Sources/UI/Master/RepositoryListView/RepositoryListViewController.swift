@@ -12,6 +12,7 @@ final class RepositoryListViewController: NSViewController {
     private let store: ViewStore<RepositoryListViewState, RepositoryListViewAction>
     private var cancellables: Set<AnyCancellable> = .init()
     private var entries: [RepositoryListEntry] = []
+    private var isUpdating: Bool = false
     private let scrollView: NSScrollView = .init(frame: .zero)
     private let tableView: NSTableView = .init(frame: .zero)
     private let column: NSTableColumn = {
@@ -76,8 +77,23 @@ final class RepositoryListViewController: NSViewController {
     }
 
     private func updateEntries(newEntries: [RepositoryListEntry], selection: UUID?) {
-        guard entries != newEntries else { return }
+        // Changes made here reflect the state and must not be reported back as a selection of the user.
+        isUpdating = true
+        defer { isUpdating = false }
 
+        if entries != newEntries {
+            updateRows(newEntries: newEntries)
+        }
+
+        guard
+            let row = newEntries.firstIndex(where: { $0.id == selection }),
+            row != tableView.selectedRow
+        else { return }
+
+        tableView.selectRowIndexes([row], byExtendingSelection: false)
+    }
+
+    private func updateRows(newEntries: [RepositoryListEntry]) {
         let diff = newEntries.difference(from: entries)
         entries = newEntries
 
@@ -97,10 +113,6 @@ final class RepositoryListViewController: NSViewController {
         }
 
         tableView.endUpdates()
-
-        newEntries.firstIndex(where: { $0.id == selection })
-            .flatMap(IndexSet.init)
-            .flatMap { tableView.selectRowIndexes($0, byExtendingSelection: false) }
     }
 }
 
@@ -110,6 +122,8 @@ extension RepositoryListViewController: NSTableViewDelegate {
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {
+        guard !isUpdating else { return }
+
         store.send(.didSelectRepository(tableView.selectedRow != -1 ? entries[tableView.selectedRow].id : nil))
     }
 }
