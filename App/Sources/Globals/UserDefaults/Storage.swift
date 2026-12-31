@@ -14,6 +14,6 @@ struct Storage<T> {
 
     var wrappedValue: T {
         get { UserDefaults.standard.value(forKey: key) as? T ?? defaultValue }
-        set { UserDefaults.standard.set(newValue, forKey: key) }
+        nonmutating set { UserDefaults.standard.set(newValue, forKey: key) }
     }
 }
