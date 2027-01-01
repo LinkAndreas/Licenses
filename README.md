@@ -5,8 +5,8 @@
 
 <p align="center">
     <a href="https://github.com/LinkAndreas/Licenses/releases">
-        <img src="https://img.shields.io/badge/Version-1.2.0-003049.svg"
-             alt="Version: 1.2.0">
+        <img src="https://img.shields.io/badge/Version-1.3.0-003049.svg"
+             alt="Version: 1.3.0">
     </a>
     <img src="https://img.shields.io/badge/Swift-5-D62828.svg"
          alt="Swift: 5">
@@ -44,7 +44,7 @@ To mitigate this issue, I developed **Licenses**, a native macOS app that automa
 - [Mac App Store](https://apps.apple.com/us/app/licenses/id1545822966)
 - [Direct download](https://github.com/LinkAndreas/Licenses/releases/latest/download/Licenses.dmg) (`.dmg`, notarized by Apple)
 
-Version 1.2.0 requires macOS 12 or later. See the [version history](https://licenses.linkandreas.de/versions/en/) for
+Version 1.3.0 requires macOS 12 or later. See the [version history](https://licenses.linkandreas.de/versions/en/) for
 what's new, and [licenses.linkandreas.de](https://licenses.linkandreas.de/) for more about the app.
 
 ## Features
@@ -52,7 +52,7 @@ what's new, and [licenses.linkandreas.de](https://licenses.linkandreas.de/) for 
 - Reads the manifests of SwiftPM (`Package.resolved`), Carthage (`Cartfile.resolved`), and CocoaPods (`Podfile.lock`)
 - Looks up the license of the exact version you use on GitHub, and tells you when it had to use the one from the default branch
 - Exports all licenses into a single spreadsheet (CSV)
-- From version 1.3.0: exports the license texts for the Settings.bundle of an iOS app, or as a Markdown file
+- Exports the license texts for the Settings.bundle of an iOS app, or as a Markdown file
 - Takes an optional GitHub token for a higher request limit, and keeps it in the keychain
 
 ### Licenses in the Settings app
